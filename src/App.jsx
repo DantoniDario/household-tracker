@@ -52,8 +52,44 @@ function App() {
   const [selectedActivity, setSelectedActivity] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState('')
 
-  const currentMonth = new Date().getMonth()
-  const currentYear = new Date().getFullYear()
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const today = new Date()
+    return new Date(today.getFullYear(), today.getMonth(), 1)
+  })
+
+  const currentMonth = selectedMonth.getMonth()
+  const currentYear = selectedMonth.getFullYear()
+
+  const isCurrentMonth =
+    currentMonth === new Date().getMonth() &&
+    currentYear === new Date().getFullYear()
+
+  function goToPreviousMonth() {
+    setSelectedMonth((previousMonth) =>
+      new Date(
+        previousMonth.getFullYear(),
+        previousMonth.getMonth() - 1,
+        1
+      )
+    )
+  }
+
+  function goToNextMonth() {
+    setSelectedMonth((previousMonth) =>
+      new Date(
+        previousMonth.getFullYear(),
+        previousMonth.getMonth() + 1,
+        1
+      )
+    )
+  }
+
+  function goToCurrentMonth() {
+    const today = new Date()
+    setSelectedMonth(
+      new Date(today.getFullYear(), today.getMonth(), 1)
+    )
+  }
 
   const [editingActivity, setEditingActivity] = useState(null)
   const [isActivityFormOpen, setIsActivityFormOpen] = useState(false)
@@ -187,7 +223,7 @@ function App() {
     setSelectedPerson('')
   }
 
-  const monthName = new Date().toLocaleDateString('en', {
+  const monthName = selectedMonth.toLocaleDateString('en', {
     month: 'long',
     year: 'numeric',
   })
@@ -222,7 +258,30 @@ function App() {
           <h1>Our Home</h1>
           <p>Household effort tracker</p>
         </div>
-        <span className="month">{monthName}</span>
+
+        <div className="month-navigation">
+          <button onClick={goToPreviousMonth}>
+            ←
+          </button>
+
+          <span className="month">{monthName}</span>
+
+          <button
+            onClick={goToNextMonth}
+            disabled={isCurrentMonth}
+          >
+            →
+          </button>
+
+          {!isCurrentMonth && (
+            <button
+              className="today-button"
+              onClick={goToCurrentMonth}
+            >
+              Today
+            </button>
+          )}
+        </div>
       </header>
 
       <main>
