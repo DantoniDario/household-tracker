@@ -50,6 +50,7 @@ function App() {
   const currentYear = new Date().getFullYear()
 
   const [editingActivity, setEditingActivity] = useState(null)
+  const [isActivityFormOpen, setIsActivityFormOpen] = useState(false)
   const [activityName, setActivityName] = useState('')
   const [activityPoints, setActivityPoints] = useState('')
   const [activityIcon, setActivityIcon] = useState('✨')
@@ -97,6 +98,7 @@ function App() {
     setActivityName(activity ? activity.name : '')
     setActivityPoints(activity ? String(activity.points) : '')
     setActivityIcon(activity ? activity.icon : '✨')
+    setIsActivityFormOpen(true)
   }
 
   function saveActivity() {
@@ -131,6 +133,7 @@ function App() {
     setActivityName('')
     setActivityPoints('')
     setActivityIcon('✨')
+    setIsActivityFormOpen(false)
   }
 
   function deleteActivity(activityId) {
@@ -411,12 +414,15 @@ function App() {
         </div>
       )}
 
-      {editingActivity !== null && (
+      {isActivityFormOpen && (
         <div className="modal-overlay">
           <div className="modal">
             <button
               className="close-button"
-              onClick={() => setEditingActivity(null)}
+              onClick={() => {
+                setIsActivityFormOpen(false)
+                setEditingActivity(null)
+              }}
             >
               ✕
             </button>
