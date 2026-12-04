@@ -3,14 +3,14 @@ import { useState, useEffect } from 'react'
 import './App.css'
 
 const initialActivities = [
-  { id: 1, name: 'Clean bathroom', points: 15, icon: '🛁' },
-  { id: 2, name: 'Do laundry', points: 10, icon: '🧺' },
-  { id: 3, name: 'Wash dishes', points: 5, icon: '🍽️' },
-  { id: 4, name: 'Groceries', points: 12, icon: '🛒' },
-  { id: 5, name: 'Vacuum apartment', points: 8, icon: '🧹' },
-  { id: 6, name: 'Cook dinner', points: 10, icon: '🍳' },
-  { id: 7, name: 'Clean kitchen', points: 10, icon: '🧽' },
-  { id: 8, name: 'Take out rubbish', points: 3, icon: '🗑️' },
+  { id: 1, name: 'Clean bathroom', points: 15, icon: '🛁', archived: false },
+  { id: 2, name: 'Do laundry', points: 10, icon: '🧺', archived: false },
+  { id: 3, name: 'Wash dishes', points: 5, icon: '🍽️', archived: false },
+  { id: 4, name: 'Groceries', points: 12, icon: '🛒', archived: false },
+  { id: 5, name: 'Vacuum apartment', points: 8, icon: '🧹', archived: false },
+  { id: 6, name: 'Cook dinner', points: 10, icon: '🍳', archived: false },
+  { id: 7, name: 'Clean kitchen', points: 10, icon: '🧽', archived: false },
+  { id: 8, name: 'Take out rubbish', points: 3, icon: '🗑️', archived: false },
 ]
 
 function getLocalDate() {
@@ -29,8 +29,14 @@ function App() {
   })
   const [activities, setActivities] = useState(() => {
     const savedActivities = localStorage.getItem('activities')
-    return savedActivities ? JSON.parse(savedActivities) : initialActivities
-  }) 
+
+    return savedActivities
+      ? JSON.parse(savedActivities).map((activity) => ({
+          ...activity,
+          archived: activity.archived ?? false,
+        }))
+      : initialActivities
+  })
   useEffect(() => {
     localStorage.setItem(
       'completedTasks',
@@ -121,6 +127,7 @@ function App() {
         name,
         points,
         icon: activityIcon,
+        archived: false,
       }
 
       setActivities((previousActivities) => [
@@ -265,23 +272,31 @@ function App() {
 
           <div className="manage-activity-list">
             {activities.map((activity) => (
-              <div className="manage-activity-item" key={activity.id}>
+              <div
+                className={`manage-activity-item ${activity.archived ? 'archived-activity' : ''}`}
+                key={activity.id}
+              >
                 <span>
                   {activity.icon} {activity.name}
+                  {activity.archived && (
+                    <small className="archived-label">Archived</small>
+                  )}
                 </span>
 
                 <div className="manage-activity-actions">
                   <strong>{activity.points} pts</strong>
 
-                  <button onClick={() => openActivityForm(activity)}>
-                    Edit
-                  </button>
+                  {!activity.archived && (
+                    <button onClick={() => openActivityForm(activity)}>
+                      Edit
+                    </button>
+                  )}
 
                   <button
-                    className="delete-activity-button"
-                    onClick={() => deleteActivity(activity.id)}
+                    className={activity.archived ? 'restore-button' : 'delete-activity-button'}
+                    onClick={() => toggleArchiveActivity(activity.id)}
                   >
-                    Delete
+                    {activity.archived ? 'Restore' : 'Archive'}
                   </button>
                 </div>
               </div>
@@ -296,7 +311,9 @@ function App() {
 
           <div className="activity-grid">
 
-            {activities.map((activity) => (
+            {activities
+              .filter((activity) => !activity.archived)
+              .map((activity) => (
               <button
                 className="activity"
                 key={activity.id}
