@@ -27,6 +27,10 @@ function getLocalDate() {
 function HouseholdTracker({ householdId }) {
   const [completedTasks, setCompletedTasks] = useState([])
   const [activities, setActivities] = useState([])
+  const [isSavingTask, setIsSavingTask] = useState(false)
+  const [isSavingActivity, setIsSavingActivity] = useState(false)
+  const [updatingActivityId, setUpdatingActivityId] = useState(null)
+  const [currentPage, setCurrentPage] = useState('home')
 
   useEffect(() => {
     async function loadActivities() {
@@ -202,11 +206,17 @@ function HouseholdTracker({ householdId }) {
     const name = activityName.trim()
     const points = Number(activityPoints)
 
-    if (!name || !Number.isFinite(points) || points <= 0) return
+    if (
+      !name ||
+      !Number.isInteger(points) ||
+      points <= 0 ||
+      isSavingActivity
+    ) return
+
+    setIsSavingActivity(true)
 
     try {
       if (editingActivity) {
-        // Update an existing activity
         const { data, error } = await supabase
           .from('activities')
           .update({
@@ -221,13 +231,12 @@ function HouseholdTracker({ householdId }) {
 
         if (error) throw error
 
-        setActivities((previousActivities) =>
-          previousActivities.map((activity) =>
+        setActivities(previousActivities =>
+          previousActivities.map(activity =>
             activity.id === editingActivity.id ? data : activity
           )
         )
       } else {
-        // Create a new activity
         const { data, error } = await supabase
           .from('activities')
           .insert({
@@ -242,7 +251,7 @@ function HouseholdTracker({ householdId }) {
 
         if (error) throw error
 
-        setActivities((previousActivities) => [
+        setActivities(previousActivities => [
           ...previousActivities,
           data,
         ])
@@ -256,36 +265,44 @@ function HouseholdTracker({ householdId }) {
 
     } catch (error) {
       console.error('Error saving activity:', error.message)
+    } finally {
+      setIsSavingActivity(false)
     }
   }
-
-
   
   async function toggleArchiveActivity(activityId) {
+    if (updatingActivityId !== null) return
+
     const activity = activities.find(
-      (activity) => activity.id === activityId
+      activity => activity.id === activityId
     )
 
     if (!activity) return
 
-    const { data, error } = await supabase
-      .from('activities')
-      .update({ archived: !activity.archived })
-      .eq('id', activityId)
-      .eq('household_id', householdId)
-      .select()
-      .single()
+    setUpdatingActivityId(activityId)
 
-    if (error) {
-      console.error('Error archiving activity:', error.message)
-      return
-    }
+    try {
+      const { data, error } = await supabase
+        .from('activities')
+        .update({ archived: !activity.archived })
+        .eq('id', activityId)
+        .eq('household_id', householdId)
+        .select()
+        .single()
 
-    setActivities((previousActivities) =>
-      previousActivities.map((item) =>
-        item.id === activityId ? data : item
+      if (error) throw error
+
+      setActivities(previousActivities =>
+        previousActivities.map(item =>
+          item.id === activityId ? data : item
+        )
       )
-    )
+
+    } catch (error) {
+      console.error('Error updating activity archive status:', error.message)
+    } finally {
+      setUpdatingActivityId(null)
+    }
   }
 
 
@@ -305,10 +322,11 @@ function HouseholdTracker({ householdId }) {
 
   // Register a completed activity
   async function addTask() {
-    if (!selectedActivity || !selectedPerson) return
+    if (!selectedActivity || !selectedPerson || isSavingTask) return
+
+    setIsSavingTask(true)
 
     try {
-      // Find the household member who completed the task
       const { data: members, error: membersError } = await supabase
         .from('household_members')
         .select('user_id, role')
@@ -326,7 +344,6 @@ function HouseholdTracker({ householdId }) {
         throw new Error('Could not identify the selected household member.')
       }
 
-      // Save the task in Supabase
       const { data, error } = await supabase
         .from('completed_tasks')
         .insert({
@@ -340,7 +357,6 @@ function HouseholdTracker({ householdId }) {
 
       if (error) throw error
 
-      // Update the app using the saved database record
       const newTask = {
         id: data.id,
         activityId: data.activity_id,
@@ -358,6 +374,8 @@ function HouseholdTracker({ householdId }) {
 
     } catch (error) {
       console.error('Error registering task:', error.message)
+    } finally {
+      setIsSavingTask(false)
     }
   }
 
@@ -392,190 +410,227 @@ function HouseholdTracker({ householdId }) {
     <div className="app">
 
       <header className="header">
-        <div>
-          <h1>Our Home</h1>
-          <p>Household effort tracker</p>
+
+        <div className="header-top">
+          <div>
+            <h1>Our Home</h1>
+            <p>Household effort tracker</p>
+          </div>
+
+          <div className="month-navigation">
+            <button onClick={goToPreviousMonth}>←</button>
+
+            <span className="month">{monthName}</span>
+
+            <button
+              onClick={goToNextMonth}
+              disabled={isCurrentMonth}
+            >
+              →
+            </button>
+
+            {!isCurrentMonth && (
+              <button
+                className="today-button"
+                onClick={goToCurrentMonth}
+              >
+                Today
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="month-navigation">
-          <button onClick={goToPreviousMonth}>
-            ←
+        <nav className="page-navigation">
+          <button
+            className={currentPage === 'home' ? 'active-page' : ''}
+            onClick={() => setCurrentPage('home')}
+          >
+            Home
           </button>
-
-          <span className="month">{monthName}</span>
 
           <button
-            onClick={goToNextMonth}
-            disabled={isCurrentMonth}
+            className={currentPage === 'manage' ? 'active-page' : ''}
+            onClick={() => setCurrentPage('manage')}
           >
-            →
+            Manage Activities
           </button>
+        </nav>
 
-          {!isCurrentMonth && (
-            <button
-              className="today-button"
-              onClick={goToCurrentMonth}
-            >
-              Today
-            </button>
-          )}
-        </div>
       </header>
 
       <main>
 
-        {/* Monthly scores */}
-        <section className="scores">
-
-          <div className="score-card you">
-            <p>Your effort</p>
-            <h2>{yourPoints}</h2>
-            <span>points</span>
-          </div>
-
-          <div className="score-card partner">
-            <p>Her effort</p>
-            <h2>{herPoints}</h2>
-            <span>points</span>
-          </div>
-
-        </section>
-
-        {/* Effort distribution */}
-        <section className="distribution">
-
-          <h3>Effort distribution</h3>
-
-          <div className="progress">
-            <div
-              className="you-bar"
-              style={{ width: `${yourPercentage}%` }}
-            />
-
-            <div
-              className="partner-bar"
-              style={{ width: `${herPercentage}%` }}
-            />
-          </div>
-
-          <p>
-            You: {yourPercentage}% · Her: {herPercentage}%
-          </p>
-
-          <p>Total household effort: {totalPoints} points</p>
-
-        </section>
-
-        <section className="activity-management">
-          <div className="section-heading">
-            <h3>Manage activities</h3>
-            <button
-              className="add-activity-button"
-              onClick={() => openActivityForm()}
-            >
-              + Add activity
-            </button>
-          </div>
-
-          <div className="manage-activity-list">
-            {activities.map((activity) => (
-              <div
-                className={`manage-activity-item ${activity.archived ? 'archived-activity' : ''}`}
-                key={activity.id}
-              >
-                <span>
-                  {activity.icon} {activity.name}
-                  {activity.archived && (
-                    <small className="archived-label">Archived</small>
-                  )}
-                </span>
-
-                <div className="manage-activity-actions">
-                  <strong>{activity.points} pts</strong>
-
-                  {!activity.archived && (
-                    <button onClick={() => openActivityForm(activity)}>
-                      Edit
-                    </button>
-                  )}
-
-                  <button
-                    className={activity.archived ? 'restore-button' : 'delete-activity-button'}
-                    onClick={() => toggleArchiveActivity(activity.id)}
-                  >
-                    {activity.archived ? 'Restore' : 'Archive'}
-                  </button>
-                </div>
+        {currentPage === 'home' && (
+          <>
+            {/* Monthly scores */}
+            <section className="scores">
+              <div className="score-card you">
+                <p>Your effort</p>
+                <h2>{yourPoints}</h2>
+                <span>points</span>
               </div>
-            ))}
-          </div>
-        </section>
 
-        {/* Add activities */}
-        <section className="activities">
+              <div className="score-card partner">
+                <p>Her effort</p>
+                <h2>{herPoints}</h2>
+                <span>points</span>
+              </div>
+            </section>
 
-          <h3>Add a task</h3>
+            {/* Effort distribution */}
+            <section className="distribution">
+              <h3>Effort distribution</h3>
 
-          <div className="activity-grid">
+              <div className="progress">
+                <div
+                  className="you-bar"
+                  style={{ width: `${yourPercentage}%` }}
+                />
 
-            {activities
-              .filter((activity) => !activity.archived)
-              .map((activity) => (
-              <button
-                className="activity"
-                key={activity.id}
-                onClick={() => setSelectedActivity(activity)}
-              >
-                <span className="activity-icon">
-                  {activity.icon}
-                </span>
+                <div
+                  className="partner-bar"
+                  style={{ width: `${herPercentage}%` }}
+                />
+              </div>
 
-                <strong>{activity.name}</strong>
+              <p>
+                You: {yourPercentage}% · Her: {herPercentage}%
+              </p>
 
-                <span>{activity.points} points</span>
-              </button>
-            ))}
+              <p>Total household effort: {totalPoints} points</p>
+            </section>
 
-          </div>
-        </section>
+            {/* Add activities */}
+            <section className="activities">
+              <h3>Add a task</h3>
 
-        {/* Activity history */}
-        <section className="history">
-          <h3>Activities in {monthName}</h3>
+              <div className="activity-grid">
+                {activities
+                  .filter(activity => !activity.archived)
+                  .map(activity => (
+                    <button
+                      className="activity"
+                      key={activity.id}
+                      onClick={() => setSelectedActivity(activity)}
+                    >
+                      <span className="activity-icon">{activity.icon}</span>
+                      <strong>{activity.name}</strong>
+                      <span>{activity.points} points</span>
+                    </button>
+                  ))}
+              </div>
+            </section>
 
-          {monthlyTasks.length === 0 ? (
-            <p className="empty-state">
-              No activities recorded for this month yet.
-            </p>
-          ) : (
-            monthlyTasks.slice().sort((a, b) =>
-              b.id - a.id
-            ).slice(0, 10).map((task) => {
-              const activity = activities.find(
-                (item) => item.id === task.activityId
-              )
+            {/* Activity history */}
+            <section className="history">
+              <h3>Activities in {monthName}</h3>
 
-              if (!activity) return null
+              {monthlyTasks.length === 0 ? (
+                <p className="empty-state">
+                  No activities recorded for this month yet.
+                </p>
+              ) : (
+                monthlyTasks.slice().sort((a, b) => b.id - a.id)
+                  .slice(0, 10).map(task => {
+                    const activity = activities.find(
+                      item => item.id === task.activityId
+                    )
 
-              return (
-                <div className="history-item" key={task.id}>
-                  <div>
-                    <strong>{activity.name}</strong>
-                    <span>
-                      {task.person === 'you' ? 'You' : 'Her'}
-                      {' · '}
-                      {formatDate(task.date)}
-                    </span>
-                  </div>
+                    if (!activity) return null
 
-                  <strong className="history-points">
-                    +{getPoints(task)} pts
-                  </strong>
-                </div>
-              )
-            })
-          )}
-        </section>
+                    return (
+                      <div className="history-item" key={task.id}>
+                        <div>
+                          <strong>{activity.name}</strong>
+                          <span>
+                            {task.person === 'you' ? 'You' : 'Her'}
+                            {' · '}
+                            {formatDate(task.date)}
+                          </span>
+                        </div>
+
+                        <strong className="history-points">
+                          +{getPoints(task)} pts
+                        </strong>
+                      </div>
+                    )
+                  })
+              )}
+            </section>
+          </>
+        )}
+
+        {currentPage === 'manage' && (
+          <>
+            {/* Activity management */}
+            <section className="activity-management">
+              <div className="section-heading">
+                <h3>Manage activities</h3>
+                <button
+                  className="add-activity-button"
+                  onClick={() => openActivityForm()}
+                >
+                  + Add activity
+                </button>
+              </div>
+
+              <div className="manage-activity-list">
+                {activities
+                  .filter(activity => !activity.archived)
+                  .map(activity => (
+                    <div className="manage-activity-item" key={activity.id}>
+                      <span>{activity.icon} {activity.name}</span>
+
+                      <div className="manage-activity-actions">
+                        <strong>{activity.points} pts</strong>
+                        <button onClick={() => openActivityForm(activity)}>
+                          Edit
+                        </button>
+                        <button
+                          className="delete-activity-button"
+                          onClick={() => toggleArchiveActivity(activity.id)}
+                          disabled={updatingActivityId !== null}
+                        >
+                          {updatingActivityId === activity.id
+                            ? 'Saving...'
+                            : 'Archive'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+
+              {/* Archived activities */}
+              <h3 className="archived-heading">Archived activities</h3>
+
+              <div className="manage-activity-list">
+                {activities
+                  .filter(activity => activity.archived)
+                  .map(activity => (
+                    <div
+                      className="manage-activity-item archived-activity"
+                      key={activity.id}
+                    >
+                      <span>{activity.icon} {activity.name}</span>
+
+                      <div className="manage-activity-actions">
+                        <strong>{activity.points} pts</strong>
+                        <button
+                          className="restore-button"
+                          onClick={() => toggleArchiveActivity(activity.id)}
+                          disabled={updatingActivityId !== null}
+                        >
+                          {updatingActivityId === activity.id
+                            ? 'Saving...'
+                            : 'Restore'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          </>
+        )}
 
       </main>
 
@@ -626,11 +681,10 @@ function HouseholdTracker({ householdId }) {
             </div>
 
             <button
-              className="save-button"
-              disabled={!selectedPerson}
               onClick={addTask}
+              disabled={isSavingTask || !selectedActivity || !selectedPerson}
             >
-              Confirm completed task
+              {isSavingTask ? 'Saving...' : 'Add task'}
             </button>
 
           </div>
@@ -681,15 +735,15 @@ function HouseholdTracker({ householdId }) {
             />
 
             <button
-              className="save-button"
+              onClick={saveActivity}
               disabled={
+                isSavingActivity ||
                 !activityName.trim() ||
-                !activityPoints ||
+                !Number.isInteger(Number(activityPoints)) ||
                 Number(activityPoints) <= 0
               }
-              onClick={saveActivity}
             >
-              Save activity
+              {isSavingActivity ? 'Saving...' : 'Save Activity'}
             </button>
           </div>
         </div>

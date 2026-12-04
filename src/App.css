@@ -18,9 +18,16 @@ body {
 
 .header {
   display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.header-top {
+  display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
+  gap: 20px;
 }
 
 .header h1 {
@@ -433,13 +440,52 @@ h3 {
 }
 
 @media (max-width: 600px) {
-  .header {
+  .header-top {
     flex-wrap: wrap;
-    gap: 15px;
   }
 
   .month-navigation {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* Page navigation */
+.page-navigation {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 10px;
+}
+
+.page-navigation button {
+  background: transparent;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  color: #777;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.page-navigation button:hover {
+  background: #f3f4f6;
+  color: #333;
+}
+
+.page-navigation button.active-page {
+  background: #e8f0fe;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* Archived activities heading */
+.archived-heading {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e7eb;
+  color: #888;
 }
