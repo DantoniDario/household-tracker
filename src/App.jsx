@@ -403,15 +403,16 @@ function App() {
 
         {/* Activity history */}
         <section className="history">
+          <h3>Activities in {monthName}</h3>
 
-          <h3>Recent activities</h3>
-
-          {completedTasks.length === 0 ? (
+          {monthlyTasks.length === 0 ? (
             <p className="empty-state">
-              No activities yet. Add your first completed task!
+              No activities recorded for this month yet.
             </p>
           ) : (
-            completedTasks.slice(0, 10).map((task) => {
+            monthlyTasks.slice().sort((a, b) =>
+              b.id - a.id
+            ).slice(0, 10).map((task) => {
               const activity = activities.find(
                 (item) => item.id === task.activityId
               )
@@ -436,7 +437,6 @@ function App() {
               )
             })
           )}
-
         </section>
 
       </main>
