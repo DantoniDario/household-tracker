@@ -1,0 +1,299 @@
+
+import { useState } from 'react'
+import './App.css'
+
+const activities = [
+  { id: 1, name: 'Clean bathroom', points: 15, icon: '🛁' },
+  { id: 2, name: 'Do laundry', points: 10, icon: '🧺' },
+  { id: 3, name: 'Wash dishes', points: 5, icon: '🍽️' },
+  { id: 4, name: 'Groceries', points: 12, icon: '🛒' },
+  { id: 5, name: 'Vacuum apartment', points: 8, icon: '🧹' },
+  { id: 6, name: 'Cook dinner', points: 10, icon: '🍳' },
+  { id: 7, name: 'Clean kitchen', points: 10, icon: '🧽' },
+  { id: 8, name: 'Take out rubbish', points: 3, icon: '🗑️' },
+]
+
+function getLocalDate() {
+  const date = new Date()
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+function App() {
+  const [completedTasks, setCompletedTasks] = useState([])
+  const [selectedActivity, setSelectedActivity] = useState(null)
+  const [selectedPerson, setSelectedPerson] = useState('')
+
+  const currentMonth = new Date().getMonth()
+  const currentYear = new Date().getFullYear()
+
+  // Get tasks completed during the current month
+  const monthlyTasks = completedTasks.filter((task) => {
+    const date = new Date(`${task.date}T12:00:00`)
+
+    return (
+      date.getMonth() === currentMonth &&
+      date.getFullYear() === currentYear
+    )
+  })
+
+  // Calculate points using the activity's current point value
+  const getPoints = (task) => {
+    const activity = activities.find(
+      (activity) => activity.id === task.activityId
+    )
+
+    return activity ? activity.points : 0
+  }
+
+  const yourPoints = monthlyTasks
+    .filter((task) => task.person === 'you')
+    .reduce((total, task) => total + getPoints(task), 0)
+
+  const herPoints = monthlyTasks
+    .filter((task) => task.person === 'her')
+    .reduce((total, task) => total + getPoints(task), 0)
+
+  const totalPoints = yourPoints + herPoints
+
+  const yourPercentage = totalPoints > 0
+    ? Math.round((yourPoints / totalPoints) * 100)
+    : 50
+
+  const herPercentage = 100 - yourPercentage
+
+  // Register a completed activity
+  function addTask() {
+    if (!selectedActivity || !selectedPerson) return
+
+    const newTask = {
+      id: Date.now(),
+      activityId: selectedActivity.id,
+      person: selectedPerson,
+      date: getLocalDate(),
+    }
+
+    setCompletedTasks((previousTasks) => [
+      newTask,
+      ...previousTasks,
+    ])
+
+    setSelectedActivity(null)
+    setSelectedPerson('')
+  }
+
+  const monthName = new Date().toLocaleDateString('en', {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  function formatDate(dateString) {
+    const today = getLocalDate()
+
+    if (dateString === today) return 'Today'
+
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+
+    const yesterdayString = [
+      yesterday.getFullYear(),
+      String(yesterday.getMonth() + 1).padStart(2, '0'),
+      String(yesterday.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    if (dateString === yesterdayString) return 'Yesterday'
+
+    return new Date(`${dateString}T12:00:00`).toLocaleDateString(
+      'en',
+      { day: 'numeric', month: 'short' }
+    )
+  }
+
+  return (
+    <div className="app">
+
+      <header className="header">
+        <div>
+          <h1>Our Home</h1>
+          <p>Household effort tracker</p>
+        </div>
+        <span className="month">{monthName}</span>
+      </header>
+
+      <main>
+
+        {/* Monthly scores */}
+        <section className="scores">
+
+          <div className="score-card you">
+            <p>Your effort</p>
+            <h2>{yourPoints}</h2>
+            <span>points</span>
+          </div>
+
+          <div className="score-card partner">
+            <p>Her effort</p>
+            <h2>{herPoints}</h2>
+            <span>points</span>
+          </div>
+
+        </section>
+
+        {/* Effort distribution */}
+        <section className="distribution">
+
+          <h3>Effort distribution</h3>
+
+          <div className="progress">
+            <div
+              className="you-bar"
+              style={{ width: `${yourPercentage}%` }}
+            />
+
+            <div
+              className="partner-bar"
+              style={{ width: `${herPercentage}%` }}
+            />
+          </div>
+
+          <p>
+            You: {yourPercentage}% · Her: {herPercentage}%
+          </p>
+
+          <p>Total household effort: {totalPoints} points</p>
+
+        </section>
+
+        {/* Add activities */}
+        <section className="activities">
+
+          <h3>Add a task</h3>
+
+          <div className="activity-grid">
+
+            {activities.map((activity) => (
+              <button
+                className="activity"
+                key={activity.id}
+                onClick={() => setSelectedActivity(activity)}
+              >
+                <span className="activity-icon">
+                  {activity.icon}
+                </span>
+
+                <strong>{activity.name}</strong>
+
+                <span>{activity.points} points</span>
+              </button>
+            ))}
+
+          </div>
+        </section>
+
+        {/* Activity history */}
+        <section className="history">
+
+          <h3>Recent activities</h3>
+
+          {completedTasks.length === 0 ? (
+            <p className="empty-state">
+              No activities yet. Add your first completed task!
+            </p>
+          ) : (
+            completedTasks.slice(0, 10).map((task) => {
+              const activity = activities.find(
+                (item) => item.id === task.activityId
+              )
+
+              if (!activity) return null
+
+              return (
+                <div className="history-item" key={task.id}>
+                  <div>
+                    <strong>{activity.name}</strong>
+                    <span>
+                      {task.person === 'you' ? 'You' : 'Her'}
+                      {' · '}
+                      {formatDate(task.date)}
+                    </span>
+                  </div>
+
+                  <strong className="history-points">
+                    +{getPoints(task)} pts
+                  </strong>
+                </div>
+              )
+            })
+          )}
+
+        </section>
+
+      </main>
+
+      {/* Task registration popup */}
+      {selectedActivity && (
+        <div className="modal-overlay">
+
+          <div className="modal">
+
+            <button
+              className="close-button"
+              onClick={() => {
+                setSelectedActivity(null)
+                setSelectedPerson('')
+              }}
+            >
+              ✕
+            </button>
+
+            <h2>Register a task</h2>
+
+            <p className="selected-task">
+              {selectedActivity.icon} {selectedActivity.name}
+            </p>
+
+            <p className="modal-points">
+              {selectedActivity.points} effort points
+            </p>
+
+            <h3>Who completed this task?</h3>
+
+            <div className="person-options">
+
+              <button
+                className={selectedPerson === 'you' ? 'person selected-you' : 'person'}
+                onClick={() => setSelectedPerson('you')}
+              >
+                You
+              </button>
+
+              <button
+                className={selectedPerson === 'her' ? 'person selected-her' : 'person'}
+                onClick={() => setSelectedPerson('her')}
+              >
+                Her
+              </button>
+
+            </div>
+
+            <button
+              className="save-button"
+              disabled={!selectedPerson}
+              onClick={addTask}
+            >
+              Confirm completed task
+            </button>
+
+          </div>
+
+        </div>
+      )}
+
+    </div>
+  )
+}
+
+export default App
