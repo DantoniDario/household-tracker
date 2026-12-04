@@ -24,7 +24,7 @@ function getLocalDate() {
   return `${year}-${month}-${day}`
 }
 
-function HouseholdTracker({ householdId }) {
+function HouseholdTracker({ householdId, userId  }) {
   const [completedTasks, setCompletedTasks] = useState([])
   const [activities, setActivities] = useState([])
   const [isSavingTask, setIsSavingTask] = useState(false)
@@ -106,9 +106,6 @@ function HouseholdTracker({ householdId }) {
       loadCompletedTasks()
     }
   }, [householdId])
-
-  const [selectedActivity, setSelectedActivity] = useState(null)
-  const [selectedPerson, setSelectedPerson] = useState('')
 
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const today = new Date()
@@ -321,12 +318,13 @@ function HouseholdTracker({ householdId }) {
   }
 
   // Register a completed activity
-  async function addTask() {
-    if (!selectedActivity || !selectedPerson || isSavingTask) return
+  async function addTask(activityToAdd) {
+    if (!activityToAdd || isSavingTask) return
 
     setIsSavingTask(true)
 
     try {
+      // Identify the logged-in household member
       const { data: members, error: membersError } = await supabase
         .from('household_members')
         .select('user_id, role')
@@ -334,22 +332,23 @@ function HouseholdTracker({ householdId }) {
 
       if (membersError) throw membersError
 
-      const selectedMember = members.find(member =>
-        selectedPerson === 'you'
-          ? member.role === 'owner'
-          : member.role === 'member'
+      const currentMember = members.find(
+        member => member.user_id === userId
       )
 
-      if (!selectedMember) {
-        throw new Error('Could not identify the selected household member.')
+      if (!currentMember) {
+        throw new Error('Could not identify the logged-in household member.')
       }
 
+      const person = currentMember.role === 'owner' ? 'you' : 'her'
+
+      // Register the task
       const { data, error } = await supabase
         .from('completed_tasks')
         .insert({
           household_id: householdId,
-          activity_id: selectedActivity.id,
-          completed_by: selectedMember.user_id,
+          activity_id: activityToAdd.id,
+          completed_by: userId,
           completed_on: getLocalDate(),
         })
         .select()
@@ -360,7 +359,7 @@ function HouseholdTracker({ householdId }) {
       const newTask = {
         id: data.id,
         activityId: data.activity_id,
-        person: selectedPerson,
+        person,
         date: data.completed_on,
       }
 
@@ -368,10 +367,6 @@ function HouseholdTracker({ householdId }) {
         newTask,
         ...previousTasks,
       ])
-
-      setSelectedActivity(null)
-      setSelectedPerson('')
-
     } catch (error) {
       console.error('Error registering task:', error.message)
     } finally {
@@ -465,13 +460,13 @@ function HouseholdTracker({ householdId }) {
             {/* Monthly scores */}
             <section className="scores">
               <div className="score-card you">
-                <p>Your effort</p>
+                <p>Dario's effort</p>
                 <h2>{yourPoints}</h2>
                 <span>points</span>
               </div>
 
               <div className="score-card partner">
-                <p>Her effort</p>
+                <p>Laura's effort</p>
                 <h2>{herPoints}</h2>
                 <span>points</span>
               </div>
@@ -494,7 +489,7 @@ function HouseholdTracker({ householdId }) {
               </div>
 
               <p>
-                You: {yourPercentage}% · Her: {herPercentage}%
+                Dario: {yourPercentage}% · Laura: {herPercentage}%
               </p>
 
               <p>Total household effort: {totalPoints} points</p>
@@ -511,7 +506,7 @@ function HouseholdTracker({ householdId }) {
                     <button
                       className="activity"
                       key={activity.id}
-                      onClick={() => setSelectedActivity(activity)}
+                      onClick={() => addTask(activity)}
                     >
                       <span className="activity-icon">{activity.icon}</span>
                       <strong>{activity.name}</strong>
@@ -543,7 +538,7 @@ function HouseholdTracker({ householdId }) {
                         <div>
                           <strong>{activity.name}</strong>
                           <span>
-                            {task.person === 'you' ? 'You' : 'Her'}
+                            {task.person === 'you' ? 'Dario' : 'Laura'}
                             {' · '}
                             {formatDate(task.date)}
                           </span>
@@ -633,64 +628,6 @@ function HouseholdTracker({ householdId }) {
         )}
 
       </main>
-
-      {/* Task registration popup */}
-      {selectedActivity && (
-        <div className="modal-overlay">
-
-          <div className="modal">
-
-            <button
-              className="close-button"
-              onClick={() => {
-                setSelectedActivity(null)
-                setSelectedPerson('')
-              }}
-            >
-              ✕
-            </button>
-
-            <h2>Register a task</h2>
-
-            <p className="selected-task">
-              {selectedActivity.icon} {selectedActivity.name}
-            </p>
-
-            <p className="modal-points">
-              {selectedActivity.points} effort points
-            </p>
-
-            <h3>Who completed this task?</h3>
-
-            <div className="person-options">
-
-              <button
-                className={selectedPerson === 'you' ? 'person selected-you' : 'person'}
-                onClick={() => setSelectedPerson('you')}
-              >
-                You
-              </button>
-
-              <button
-                className={selectedPerson === 'her' ? 'person selected-her' : 'person'}
-                onClick={() => setSelectedPerson('her')}
-              >
-                Her
-              </button>
-
-            </div>
-
-            <button
-              onClick={addTask}
-              disabled={isSavingTask || !selectedActivity || !selectedPerson}
-            >
-              {isSavingTask ? 'Saving...' : 'Add task'}
-            </button>
-
-          </div>
-
-        </div>
-      )}
 
       {isActivityFormOpen && (
         <div className="modal-overlay">
@@ -847,7 +784,10 @@ function App() {
     return <HouseholdSetup onCreated={setHouseholdId} />
   }
 
-  return <HouseholdTracker householdId={householdId} />
+  return <HouseholdTracker
+          householdId={householdId}
+          userId={session.user.id}
+        />
 }
 
 export default App
