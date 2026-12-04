@@ -1,6 +1,8 @@
-
 import { useState, useEffect } from 'react'
 import './App.css'
+import { supabase } from './lib/supabase'
+import Auth from './Auth'
+import HouseholdSetup from './HouseholdSetup'
 
 const initialActivities = [
   { id: 1, name: 'Clean bathroom', points: 15, icon: '🛁', archived: false },
@@ -22,7 +24,7 @@ function getLocalDate() {
   return `${year}-${month}-${day}`
 }
 
-function App() {
+function HouseholdTracker({ householdId }) {
   const [completedTasks, setCompletedTasks] = useState(() => {
     const savedTasks = localStorage.getItem('completedTasks')
     return savedTasks ? JSON.parse(savedTasks) : []
@@ -48,7 +50,8 @@ function App() {
       'activities',
       JSON.stringify(activities)
     )
-  }, [activities]) 
+  }, [activities])
+
   const [selectedActivity, setSelectedActivity] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState('')
 
@@ -559,6 +562,103 @@ function App() {
 
     </div>
   )
+}
+
+
+function App() {
+  const [session, setSession] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [householdId, setHouseholdId] = useState(null)
+  const [householdLoading, setHouseholdLoading] = useState(false)
+  const [householdError, setHouseholdError] = useState('')
+
+  useEffect(() => {
+    let mounted = true
+
+    async function getInitialSession() {
+      const { data, error } = await supabase.auth.getSession()
+
+      if (!mounted) return
+
+      if (error) {
+        console.error('Session error:', error.message)
+      }
+
+      setSession(data?.session ?? null)
+      setLoading(false)
+    }
+
+    getInitialSession()
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      setLoading(false)
+    })
+
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+
+    async function loadHousehold() {
+      if (!session) {
+        setHouseholdId(null)
+        setHouseholdError('')
+        setHouseholdLoading(false)
+        return
+      }
+
+      setHouseholdLoading(true)
+      setHouseholdError('')
+
+      const { data, error } = await supabase
+        .from('household_members')
+        .select('household_id')
+        .eq('user_id', session.user.id)
+        .limit(1)
+        .maybeSingle()
+
+      if (!mounted) return
+
+      if (error) {
+        setHouseholdError(error.message)
+      } else {
+        setHouseholdId(data?.household_id ?? null)
+      }
+
+      setHouseholdLoading(false)
+    }
+
+    loadHousehold()
+
+    return () => {
+      mounted = false
+    }
+  }, [session])
+
+  if (loading || householdLoading) {
+    return <p>Loading...</p>
+  }
+
+  if (!session) {
+    return <Auth />
+  }
+
+  if (householdError) {
+    return <p>Unable to load household: {householdError}</p>
+  }
+
+  if (!householdId) {
+    return <HouseholdSetup onCreated={setHouseholdId} />
+  }
+
+  return <HouseholdTracker householdId={householdId} />
 }
 
 export default App
