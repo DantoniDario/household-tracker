@@ -302,3 +302,87 @@ h3 {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Activity management */
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.section-heading h3 {
+  margin: 0;
+}
+
+.add-activity-button {
+  border: none;
+  background: #345b42;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.manage-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manage-activity-item {
+  background: white;
+  border-radius: 10px;
+  padding: 13px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.manage-activity-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.manage-activity-actions button {
+  border: 1px solid #ddd;
+  background: white;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.delete-activity-button {
+  color: #b44b4b;
+}
+
+.modal label {
+  display: block;
+  text-align: left;
+  margin: 15px 0 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.modal input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.modal input:focus {
+  outline: none;
+  border-color: #579a70;
+}
+
+.modal .save-button {
+  margin-top: 22px;
+}

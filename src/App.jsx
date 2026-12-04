@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import './App.css'
 
-const activities = [
+const initialActivities = [
   { id: 1, name: 'Clean bathroom', points: 15, icon: '🛁' },
   { id: 2, name: 'Do laundry', points: 10, icon: '🧺' },
   { id: 3, name: 'Wash dishes', points: 5, icon: '🍽️' },
@@ -27,17 +27,32 @@ function App() {
     const savedTasks = localStorage.getItem('completedTasks')
     return savedTasks ? JSON.parse(savedTasks) : []
   })
+  const [activities, setActivities] = useState(() => {
+    const savedActivities = localStorage.getItem('activities')
+    return savedActivities ? JSON.parse(savedActivities) : initialActivities
+  }) 
   useEffect(() => {
     localStorage.setItem(
       'completedTasks',
       JSON.stringify(completedTasks)
     )
-  }, [completedTasks])  
+  }, [completedTasks])
+  useEffect(() => {
+    localStorage.setItem(
+      'activities',
+      JSON.stringify(activities)
+    )
+  }, [activities]) 
   const [selectedActivity, setSelectedActivity] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState('')
 
   const currentMonth = new Date().getMonth()
   const currentYear = new Date().getFullYear()
+
+  const [editingActivity, setEditingActivity] = useState(null)
+  const [activityName, setActivityName] = useState('')
+  const [activityPoints, setActivityPoints] = useState('')
+  const [activityIcon, setActivityIcon] = useState('✨')
 
   // Get tasks completed during the current month
   const monthlyTasks = completedTasks.filter((task) => {
@@ -73,6 +88,64 @@ function App() {
     : 50
 
   const herPercentage = 100 - yourPercentage
+
+
+  // Add, modify, and delete tasks
+
+  function openActivityForm(activity = null) {
+    setEditingActivity(activity)
+    setActivityName(activity ? activity.name : '')
+    setActivityPoints(activity ? String(activity.points) : '')
+    setActivityIcon(activity ? activity.icon : '✨')
+  }
+
+  function saveActivity() {
+    const name = activityName.trim()
+    const points = Number(activityPoints)
+
+    if (!name || !Number.isFinite(points) || points <= 0) return
+
+    if (editingActivity) {
+      setActivities((previousActivities) =>
+        previousActivities.map((activity) =>
+          activity.id === editingActivity.id
+            ? { ...activity, name, points, icon: activityIcon }
+            : activity
+        )
+      )
+    } else {
+      const newActivity = {
+        id: Date.now(),
+        name,
+        points,
+        icon: activityIcon,
+      }
+
+      setActivities((previousActivities) => [
+        ...previousActivities,
+        newActivity,
+      ])
+    }
+
+    setEditingActivity(null)
+    setActivityName('')
+    setActivityPoints('')
+    setActivityIcon('✨')
+  }
+
+  function deleteActivity(activityId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this activity?'
+    )
+
+    if (!confirmed) return
+
+    setActivities((previousActivities) =>
+      previousActivities.filter(
+        (activity) => activity.id !== activityId
+      )
+    )
+  }
 
   // Register a completed activity
   function addTask() {
@@ -174,6 +247,43 @@ function App() {
 
           <p>Total household effort: {totalPoints} points</p>
 
+        </section>
+
+        <section className="activity-management">
+          <div className="section-heading">
+            <h3>Manage activities</h3>
+            <button
+              className="add-activity-button"
+              onClick={() => openActivityForm()}
+            >
+              + Add activity
+            </button>
+          </div>
+
+          <div className="manage-activity-list">
+            {activities.map((activity) => (
+              <div className="manage-activity-item" key={activity.id}>
+                <span>
+                  {activity.icon} {activity.name}
+                </span>
+
+                <div className="manage-activity-actions">
+                  <strong>{activity.points} pts</strong>
+
+                  <button onClick={() => openActivityForm(activity)}>
+                    Edit
+                  </button>
+
+                  <button
+                    className="delete-activity-button"
+                    onClick={() => deleteActivity(activity.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* Add activities */}
@@ -298,6 +408,60 @@ function App() {
 
           </div>
 
+        </div>
+      )}
+
+      {editingActivity !== null && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <button
+              className="close-button"
+              onClick={() => setEditingActivity(null)}
+            >
+              ✕
+            </button>
+
+            <h2>
+              {editingActivity ? 'Edit activity' : 'Add activity'}
+            </h2>
+
+            <label>Activity name</label>
+            <input
+              type="text"
+              value={activityName}
+              onChange={(event) => setActivityName(event.target.value)}
+              placeholder="e.g. Change bed sheets"
+            />
+
+            <label>Effort points</label>
+            <input
+              type="number"
+              min="1"
+              value={activityPoints}
+              onChange={(event) => setActivityPoints(event.target.value)}
+              placeholder="e.g. 10"
+            />
+
+            <label>Icon (emoji)</label>
+            <input
+              type="text"
+              value={activityIcon}
+              onChange={(event) => setActivityIcon(event.target.value)}
+              placeholder="e.g. 🛏️"
+            />
+
+            <button
+              className="save-button"
+              disabled={
+                !activityName.trim() ||
+                !activityPoints ||
+                Number(activityPoints) <= 0
+              }
+              onClick={saveActivity}
+            >
+              Save activity
+            </button>
+          </div>
         </div>
       )}
 
