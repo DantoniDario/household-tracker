@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 const activities = [
@@ -23,7 +23,16 @@ function getLocalDate() {
 }
 
 function App() {
-  const [completedTasks, setCompletedTasks] = useState([])
+  const [completedTasks, setCompletedTasks] = useState(() => {
+    const savedTasks = localStorage.getItem('completedTasks')
+    return savedTasks ? JSON.parse(savedTasks) : []
+  })
+  useEffect(() => {
+    localStorage.setItem(
+      'completedTasks',
+      JSON.stringify(completedTasks)
+    )
+  }, [completedTasks])  
   const [selectedActivity, setSelectedActivity] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState('')
 
