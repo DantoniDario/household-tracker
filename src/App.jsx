@@ -25,32 +25,83 @@ function getLocalDate() {
 }
 
 function HouseholdTracker({ householdId }) {
-  const [completedTasks, setCompletedTasks] = useState(() => {
-    const savedTasks = localStorage.getItem('completedTasks')
-    return savedTasks ? JSON.parse(savedTasks) : []
-  })
-  const [activities, setActivities] = useState(() => {
-    const savedActivities = localStorage.getItem('activities')
+  const [completedTasks, setCompletedTasks] = useState([])
+  const [activities, setActivities] = useState([])
 
-    return savedActivities
-      ? JSON.parse(savedActivities).map((activity) => ({
-          ...activity,
-          archived: activity.archived ?? false,
-        }))
-      : initialActivities
-  })
   useEffect(() => {
-    localStorage.setItem(
-      'completedTasks',
-      JSON.stringify(completedTasks)
-    )
-  }, [completedTasks])
+    async function loadActivities() {
+      const { data, error } = await supabase
+        .from('activities')
+        .select('*')
+        .eq('household_id', householdId)
+        .order('name')
+
+      if (error) {
+        console.error('Error loading activities:', error.message)
+        return
+      }
+
+      setActivities(data)
+    }
+
+    if (householdId) {
+      loadActivities()
+    }
+  }, [householdId])
+
   useEffect(() => {
-    localStorage.setItem(
-      'activities',
-      JSON.stringify(activities)
-    )
-  }, [activities])
+    async function loadCompletedTasks() {
+      // Get household members
+      const { data: members, error: membersError } = await supabase
+        .from('household_members')
+        .select('user_id, role')
+        .eq('household_id', householdId)
+
+      if (membersError) {
+        console.error('Error loading members:', membersError.message)
+        return
+      }
+
+      const owner = members.find(member => member.role === 'owner')
+      const member = members.find(member => member.role === 'member')
+
+      if (!owner || !member) {
+        console.error('Could not identify household members.')
+        return
+      }
+
+      // Get completed tasks
+      const { data: tasks, error: tasksError } = await supabase
+        .from('completed_tasks')
+        .select('*')
+        .eq('household_id', householdId)
+        .order('created_at', { ascending: false })
+
+      if (tasksError) {
+        console.error('Error loading tasks:', tasksError.message)
+        return
+      }
+
+      // Convert database records into the format used by the app
+      const formattedTasks = tasks.map(task => ({
+        id: task.legacy_id ?? task.id,
+        activityId: task.activity_id,
+        person:
+          task.completed_by === owner.user_id
+            ? 'you'
+            : task.completed_by === member.user_id
+              ? 'her'
+              : null,
+        date: task.completed_on,
+      }))
+
+      setCompletedTasks(formattedTasks)
+    }
+
+    if (householdId) {
+      loadCompletedTasks()
+    }
+  }, [householdId])
 
   const [selectedActivity, setSelectedActivity] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState('')
@@ -146,51 +197,97 @@ function HouseholdTracker({ householdId }) {
     setIsActivityFormOpen(true)
   }
 
-  function saveActivity() {
+  
+  async function saveActivity() {
     const name = activityName.trim()
     const points = Number(activityPoints)
 
     if (!name || !Number.isFinite(points) || points <= 0) return
 
-    if (editingActivity) {
-      setActivities((previousActivities) =>
-        previousActivities.map((activity) =>
-          activity.id === editingActivity.id
-            ? { ...activity, name, points, icon: activityIcon }
-            : activity
+    try {
+      if (editingActivity) {
+        // Update an existing activity
+        const { data, error } = await supabase
+          .from('activities')
+          .update({
+            name,
+            points,
+            icon: activityIcon,
+          })
+          .eq('id', editingActivity.id)
+          .eq('household_id', householdId)
+          .select()
+          .single()
+
+        if (error) throw error
+
+        setActivities((previousActivities) =>
+          previousActivities.map((activity) =>
+            activity.id === editingActivity.id ? data : activity
+          )
         )
-      )
-    } else {
-      const newActivity = {
-        id: Date.now(),
-        name,
-        points,
-        icon: activityIcon,
-        archived: false,
+      } else {
+        // Create a new activity
+        const { data, error } = await supabase
+          .from('activities')
+          .insert({
+            household_id: householdId,
+            name,
+            points,
+            icon: activityIcon,
+            archived: false,
+          })
+          .select()
+          .single()
+
+        if (error) throw error
+
+        setActivities((previousActivities) => [
+          ...previousActivities,
+          data,
+        ])
       }
 
-      setActivities((previousActivities) => [
-        ...previousActivities,
-        newActivity,
-      ])
-    }
+      setEditingActivity(null)
+      setActivityName('')
+      setActivityPoints('')
+      setActivityIcon('✨')
+      setIsActivityFormOpen(false)
 
-    setEditingActivity(null)
-    setActivityName('')
-    setActivityPoints('')
-    setActivityIcon('✨')
-    setIsActivityFormOpen(false)
+    } catch (error) {
+      console.error('Error saving activity:', error.message)
+    }
   }
 
-  function toggleArchiveActivity(activityId) {
+
+  
+  async function toggleArchiveActivity(activityId) {
+    const activity = activities.find(
+      (activity) => activity.id === activityId
+    )
+
+    if (!activity) return
+
+    const { data, error } = await supabase
+      .from('activities')
+      .update({ archived: !activity.archived })
+      .eq('id', activityId)
+      .eq('household_id', householdId)
+      .select()
+      .single()
+
+    if (error) {
+      console.error('Error archiving activity:', error.message)
+      return
+    }
+
     setActivities((previousActivities) =>
-      previousActivities.map((activity) =>
-        activity.id === activityId
-          ? { ...activity, archived: !activity.archived }
-          : activity
+      previousActivities.map((item) =>
+        item.id === activityId ? data : item
       )
     )
   }
+
 
   function deleteActivity(activityId) {
     const confirmed = window.confirm(
@@ -207,23 +304,61 @@ function HouseholdTracker({ householdId }) {
   }
 
   // Register a completed activity
-  function addTask() {
+  async function addTask() {
     if (!selectedActivity || !selectedPerson) return
 
-    const newTask = {
-      id: Date.now(),
-      activityId: selectedActivity.id,
-      person: selectedPerson,
-      date: getLocalDate(),
+    try {
+      // Find the household member who completed the task
+      const { data: members, error: membersError } = await supabase
+        .from('household_members')
+        .select('user_id, role')
+        .eq('household_id', householdId)
+
+      if (membersError) throw membersError
+
+      const selectedMember = members.find(member =>
+        selectedPerson === 'you'
+          ? member.role === 'owner'
+          : member.role === 'member'
+      )
+
+      if (!selectedMember) {
+        throw new Error('Could not identify the selected household member.')
+      }
+
+      // Save the task in Supabase
+      const { data, error } = await supabase
+        .from('completed_tasks')
+        .insert({
+          household_id: householdId,
+          activity_id: selectedActivity.id,
+          completed_by: selectedMember.user_id,
+          completed_on: getLocalDate(),
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      // Update the app using the saved database record
+      const newTask = {
+        id: data.id,
+        activityId: data.activity_id,
+        person: selectedPerson,
+        date: data.completed_on,
+      }
+
+      setCompletedTasks(previousTasks => [
+        newTask,
+        ...previousTasks,
+      ])
+
+      setSelectedActivity(null)
+      setSelectedPerson('')
+
+    } catch (error) {
+      console.error('Error registering task:', error.message)
     }
-
-    setCompletedTasks((previousTasks) => [
-      newTask,
-      ...previousTasks,
-    ])
-
-    setSelectedActivity(null)
-    setSelectedPerson('')
   }
 
   const monthName = selectedMonth.toLocaleDateString('en', {
