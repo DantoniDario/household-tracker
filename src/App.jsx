@@ -143,6 +143,16 @@ function App() {
     setIsActivityFormOpen(false)
   }
 
+  function toggleArchiveActivity(activityId) {
+    setActivities((previousActivities) =>
+      previousActivities.map((activity) =>
+        activity.id === activityId
+          ? { ...activity, archived: !activity.archived }
+          : activity
+      )
+    )
+  }
+
   function deleteActivity(activityId) {
     const confirmed = window.confirm(
       'Are you sure you want to delete this activity?'
