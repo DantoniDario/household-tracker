@@ -374,6 +374,36 @@ function HouseholdTracker({ householdId, userId  }) {
     }
   }
 
+  async function deleteTask(taskId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this completed activity?'
+    )
+
+    if (!confirmed) return
+
+    try {
+      const { data, error } = await supabase
+        .from('completed_tasks')
+        .delete()
+        .eq('id', taskId)
+        .eq('household_id', householdId)
+        .select('id')
+
+      if (error) throw error
+
+      if (!data || data.length === 0) {
+        throw new Error('Activity could not be deleted.')
+      }
+
+      setCompletedTasks(previousTasks =>
+        previousTasks.filter(task => task.id !== taskId)
+      )
+    } catch (error) {
+      console.error('Error deleting activity:', error.message)
+      window.alert('Could not delete this activity. Please try again.')
+    }
+  }
+
   const monthName = selectedMonth.toLocaleDateString('en', {
     month: 'long',
     year: 'numeric',
@@ -525,8 +555,10 @@ function HouseholdTracker({ householdId, userId  }) {
                   No activities recorded for this month yet.
                 </p>
               ) : (
-                monthlyTasks.slice().sort((a, b) => b.id - a.id)
-                  .slice(0, 10).map(task => {
+                monthlyTasks
+                  .slice()
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .map(task => {
                     const activity = activities.find(
                       item => item.id === task.activityId
                     )
@@ -544,9 +576,19 @@ function HouseholdTracker({ householdId, userId  }) {
                           </span>
                         </div>
 
-                        <strong className="history-points">
-                          +{getPoints(task)} pts
-                        </strong>
+                        <div className="history-actions">
+                          <strong className="history-points">
+                            +{getPoints(task)} pts
+                          </strong>
+
+                          <button
+                            className="delete-history-btn"
+                            onClick={() => deleteTask(task.id)}
+                            title="Delete activity"
+                          >
+                            🗑️
+                          </button>
+                        </div>
                       </div>
                     )
                   })
