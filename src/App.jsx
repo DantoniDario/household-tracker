@@ -732,10 +732,82 @@ function HouseholdTracker({ householdId, userId  }) {
   )
 }
 
+function PasswordUpdate({ onComplete }) {
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setMessage('')
+
+    if (password.length < 6) {
+      setMessage('Password must contain at least 6 characters.')
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setMessage('Passwords do not match.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password,
+      })
+
+      if (error) throw error
+
+      onComplete()
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="auth-container">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <h1>Household Tracker</h1>
+        <h2>Choose a new password</h2>
+
+        <input
+          type="password"
+          placeholder="New password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          minLength={6}
+          required
+        />
+
+        <input
+          type="password"
+          placeholder="Confirm new password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+          minLength={6}
+          required
+        />
+
+        <button type="submit" disabled={loading}>
+          {loading ? 'Saving...' : 'Update password'}
+        </button>
+
+        {message && <p>{message}</p>}
+      </form>
+    </div>
+  )
+}
 
 function App() {
+
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const [householdId, setHouseholdId] = useState(null)
   const [householdLoading, setHouseholdLoading] = useState(false)
   const [householdError, setHouseholdError] = useState('')
@@ -760,7 +832,11 @@ function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true)
+      }
+
       setSession(session)
       setLoading(false)
     })
