@@ -6,33 +6,8 @@ export default function Auth() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSignUp, setIsSignUp] = useState(false)
-  const [isResetPassword, setIsResetPassword] = useState(false)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
-
-  async function handlePasswordReset() {
-    if (!email) {
-      setMessage('Please enter your email address first.')
-      return
-    }
-
-    setLoading(true)
-    setMessage('')
-
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin,
-      })
-
-      if (error) throw error
-
-      setMessage('Password reset email sent. Please check your inbox.')
-    } catch (error) {
-      setMessage(error.message)
-    } finally {
-      setLoading(false)
-    }
-  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -99,19 +74,6 @@ export default function Auth() {
               ? 'Create account'
               : 'Log in'}
         </button>
-
-        {!isSignUp && !isResetPassword && (
-          <p>
-            <button
-              type="button"
-              className="auth-toggle"
-              onClick={handlePasswordReset}
-              disabled={loading}
-            >
-              Forgot password?
-            </button>
-          </p>
-        )}
 
         {message && <p>{message}</p>}
 
